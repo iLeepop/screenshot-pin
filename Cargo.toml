@@ -8,13 +8,22 @@ name = "sspin"
 path = "src/main.rs"
 
 [features]
+default = ["direct2d"]
 debug = []
+direct2d = [
+    "dep:raw-window-handle",
+    "windows/Win32_Graphics_Direct2D",
+    "windows/Win32_Graphics_Direct2D_Common",
+    "windows/Win32_Graphics_Dxgi_Common",
+]
 
 [dependencies]
 screen-core = { path = "crates/screen-core" }
+
+[target.'cfg(windows)'.dependencies]
 winit = "0.30.12"
 softbuffer = "0.4.1"
-raw-window-handle = "0.6"
+raw-window-handle = { version = "0.6", optional = true }
 xcap = "0.8.1"
 arboard = "3.6.1"
 chrono = "0.4.43"
@@ -29,7 +38,7 @@ windows = { version = "0.62.2", features = [
     "Win32_Security",
 ] }
 
-[build-dependencies]
+[target.'cfg(windows)'.build-dependencies]
 winres = "0.1.12"
 
 [workspace]

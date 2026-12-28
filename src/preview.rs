@@ -11,7 +11,6 @@ use winit::{
     event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent},
     event_loop::{ActiveEventLoop, OwnedDisplayHandle},
     keyboard::Key,
-    platform::windows::{CornerPreference, WindowAttributesExtWindows},
     window::{Icon, Window, WindowLevel},
 };
 
@@ -45,15 +44,14 @@ impl PreviewWindow {
         let (w, h) = frame.size();
         let attrs = Window::default_attributes()
             .with_decorations(true)
-            .with_corner_preference(CornerPreference::RoundSmall)
             .with_title(&title)
             .with_window_icon(Some(icon.clone()))
-            .with_taskbar_icon(Some(icon))
             .with_inner_size(PhysicalSize::new(w as u32, h as u32))
             .with_position(PhysicalPosition::new(pos.0, pos.1))
             .with_visible(false)
             .with_resizable(true);
-        let window = Rc::new(event_loop.create_window(attrs)?);
+        let window =
+            Rc::new(event_loop.create_window(crate::platform::preview_attributes(attrs, icon))?);
         let context = Context::new(event_loop.owned_display_handle())?;
         let surface = Surface::new(&context, window.clone())?;
         let mut preview = Self {

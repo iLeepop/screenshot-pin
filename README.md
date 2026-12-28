@@ -22,6 +22,32 @@ Windows 托盘截图与贴图工具。用 `cargo build --release` 构建，产�
 - `crates/screen-core` 提供像素格式转换、裁剪、标注和视口渲染，不依赖 Windows 窗口或截图设备。
 - `cargo test -p screen-core` 运行图像测试，`cargo test --workspace` 验证整个工作区。
 
+## 平台和渲染后端
+
+桌面应用当前仅支持 Windows。Cargo 根据目标平台选择依赖和实现，通常无需手动指定系统。以下命令用于 Windows 开发机。
+
+| 命令 | 用途 |
+| --- | --- |
+| `cargo build --release` | 默认启用 Direct2D 框选，初始化或绘制失败时自动切换 softbuffer |
+| `cargo build --release --no-default-features` | 禁用 sspin 的 Direct2D 框选，强制软件渲染 |
+| `cargo build --release --target x86_64-pc-windows-msvc` | 明确指定 64 位 Windows MSVC 目标 |
+| `cargo test -p sspin hidden_overlay -- --ignored` | 用合成图像和隐藏窗口验证原生绘制与设备丢失回退 |
+| `cargo test -p sspin --no-default-features hidden_overlay -- --ignored` | 验证纯软件路径 |
+
+普通 Release 构建写入 `target/release/sspin.exe`。显式指定目标时，输出目录为 `target/<target>/release/`。
+
+### 如何接入其他平台
+
+1. 在 `src/platform/` 中增加系统实现，由 `src/platform/mod.rs` 按目标选择。分别提供单实例、主屏捕获、预览窗口属性和选区渲染器。优先返回 `Ok(None)` 复用软件渲染，通过 `NativeOverlay` 接入原生绘制。
+2. 在 `Cargo.toml` 按目标配置依赖，并在 `src/main.rs` 和 `src/lib.rs` 启用新系统的桌面入口。分别验证托盘、全局快捷键、剪贴板、截图权限、全屏与 DPI。切换编译目标本身无法补齐系统功能。
+3. 保持 `screen-core` 无系统依赖。冻结帧使用物理像素，矩形坐标为左闭右开、上闭下开。所有后端使用相同的遮罩区域和边框定义，裁剪从原始帧读取。
+
+Direct2D 每次框选上传一张原图，在原图上绘制选区外的半透明遮罩与白色内边框。软件路径通过 softbuffer 的缓冲年龄判断上一帧是否可复用，复用时只改写变化区域，再提交窗口缓冲区。贴图预览继续使用独立的 CPU 缩放渲染。
+
+### 后续标注设计
+
+建议将箭头、画笔路径和文字保存为原图坐标下的标注列表，预览时按视图变换绘制，复制或导出时再合成。马赛克需要改变导出像素，放大镜属于临时交互层，应从原图采样并排除在导出结果之外。当前版本仅实现矩形标注。
+
 # 依赖
 
 - winit 窗口管理器

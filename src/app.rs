@@ -71,8 +71,8 @@ impl ApplicationHandler<AppEvent> for ScreenshotApp {
                 {
                     return;
                 }
-                match result.and_then(|snapshot| {
-                    OverlayWindow::new(event_loop, snapshot).map_err(|e| e.to_string())
+                match result.and_then(|frame| {
+                    OverlayWindow::new(event_loop, frame).map_err(|e| e.to_string())
                 }) {
                     Ok(overlay) => self.overlay = Some(overlay),
                     Err(e) => eprintln!("Screenshot failed: {e}"),

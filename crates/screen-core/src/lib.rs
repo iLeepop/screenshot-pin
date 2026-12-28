@@ -1,4 +1,5 @@
 //! 截图与贴图共用的物理像素坐标和图像操作。
+mod selection;
 mod view;
 pub use view::View;
 
@@ -78,9 +79,9 @@ impl Frame {
             .collect()
     }
 
-    /// 生成选区背景，分别对 RGB 通道减半。
-    pub fn dimmed(&self) -> Vec<u32> {
-        self.pixels.iter().map(|p| (p & 0x00fe_fefe) >> 1).collect()
+    /// 只读 0x00RRGGBB 像素，供原生渲染器直接上传。
+    pub fn pixels(&self) -> &[u32] {
+        &self.pixels
     }
 
     /// 逐行恢复选区内的原始颜色，边框只出现在显示缓冲区。

@@ -90,7 +90,8 @@ fn crop_reverses_clips_and_rejects_empty_selections() {
     assert_eq!(frame.crop(rect).to_rgba(), [255, 0, 0, 255, 0, 0, 255, 255]);
     assert!(Rect::clipped((-10, 0), (-2, 2), frame.size()).is_none());
     assert!(Rect::clipped((1, 0), (1, 2), frame.size()).is_none());
-    let mut dst = frame.dimmed();
+    let mut dst = vec![0; 4];
+    frame.paint_selection(&mut dst, false, None, None);
     assert_eq!(dst, [0x7f0000, 0x007f00, 0x00007f, 0x7f7f7f]);
     frame.reveal(&mut dst, rect);
     assert_eq!(dst, [0xff0000, 0x007f00, 0x0000ff, 0x7f7f7f]);
@@ -103,5 +104,51 @@ fn annotations_preserve_the_inside_and_clipboard_colors() {
     let bytes = frame.to_rgba();
     for (i, pixel) in bytes.as_chunks::<4>().0.iter().enumerate() {
         assert_eq!(pixel, if i == 4 { &[255; 4] } else { &[255, 0, 0, 255] });
+    }
+}
+
+#[test]
+fn selection_damage_matches_full_raster_for_every_drag_on_a_small_screen() {
+    let frame = Frame {
+        width: 5,
+        pixels: (0..20).map(|p| p * 0x070503 + 0x271303).collect(),
+    };
+    let mut choices = vec![None];
+    for top in 0..4 {
+        for bottom in top + 1..=4 {
+            for left in 0..5 {
+                for right in left + 1..=5 {
+                    choices.push(Some(Rect {
+                        left,
+                        top,
+                        right,
+                        bottom,
+                    }));
+                }
+            }
+        }
+    }
+    for &new in &choices {
+        let mut expected = [0; 20];
+        for (i, p) in expected.iter_mut().enumerate() {
+            let (x, y) = (i % 5, i / 5);
+            let src = frame.pixels()[i];
+            *p = match new {
+                Some(r) if (r.left..r.right).contains(&x) && (r.top..r.bottom).contains(&y) => {
+                    if x == r.left || x + 1 == r.right || y == r.top || y + 1 == r.bottom {
+                        0xffffff
+                    } else {
+                        src
+                    }
+                }
+                _ => (src & 0xfefefe) >> 1,
+            };
+        }
+        for &old in &choices {
+            let mut dst = [0xdeadbeef; 20];
+            frame.paint_selection(&mut dst, false, None, old);
+            frame.paint_selection(&mut dst, true, old, new);
+            assert_eq!(dst, expected, "{old:?} -> {new:?}");
+        }
     }
 }
