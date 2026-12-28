@@ -7,6 +7,7 @@ mod capture;
 mod control;
 mod event;
 mod hotkey;
+pub mod lab;
 mod overlay;
 mod platform;
 mod preview;

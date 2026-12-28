@@ -110,6 +110,10 @@ pub(crate) fn capture_primary() -> Result<Frame, Box<dyn std::error::Error>> {
         .iter()
         .find(|m| m.is_primary().unwrap_or(false))
         .ok_or("Primary monitor unavailable")?;
+    capture_monitor(monitor)
+}
+
+fn capture_monitor(monitor: &Monitor) -> Result<Frame, Box<dyn std::error::Error>> {
     let buffer = monitor.capture_image()?;
     let (width, height) = buffer.dimensions();
     if width == 0 || height == 0 {
@@ -118,6 +122,35 @@ pub(crate) fn capture_primary() -> Result<Frame, Box<dyn std::error::Error>> {
     let image =
         RgbaImage::from_raw(width, height, buffer.into_raw()).ok_or("Invalid screenshot")?;
     Ok(Frame::from_rgba(width as usize, image.as_raw()))
+}
+
+/// 枚举当前显示器，坐标允许为负数。
+pub fn displays() -> Result<Vec<crate::lab::Display>, Box<dyn std::error::Error>> {
+    Monitor::all()?
+        .iter()
+        .map(|m| {
+            Ok(crate::lab::Display {
+                id: m.id()?,
+                origin: (m.x()?, m.y()?),
+                size: (m.width()?, m.height()?),
+                primary: m.is_primary()?,
+            })
+        })
+        .collect()
+}
+
+/// 热插拔后不自动回退到其他屏幕。
+pub fn capture_display(id: u32) -> Result<crate::lab::Capture, Box<dyn std::error::Error>> {
+    let monitors = Monitor::all()?;
+    let monitor = monitors
+        .iter()
+        .find(|m| m.id().ok() == Some(id))
+        .ok_or("目标显示器已断开")?;
+    Ok(crate::lab::Capture {
+        id,
+        origin: (monitor.x()?, monitor.y()?),
+        frame: std::sync::Arc::new(capture_monitor(monitor)?),
+    })
 }
 
 #[cfg(test)]

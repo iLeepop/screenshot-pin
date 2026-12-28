@@ -7,3 +7,6 @@ pub(crate) use windows::{
     ToolbarWindow, capture_primary, fit_preview, native_overlay, preview_attributes, raster,
     single_instance, toolbar_bounds,
 };
+
+#[cfg(windows)]
+pub use windows::{capture_display, displays};

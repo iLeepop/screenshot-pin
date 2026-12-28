@@ -124,6 +124,32 @@ fn check_client(client: &AnnotationClient) -> Result<(), String> {
     let a = client.open(image.clone(), (10, 10))?;
     let b = client.open(image.clone(), (50, 50))?;
     assert_ne!(a, b);
+    struct LocalModel;
+    impl crate::lab::Vision for LocalModel {
+        fn annotate(&self, _: &str, image: &Frame) -> Result<String, String> {
+            assert_eq!(image.size(), (100, 60));
+            Ok(r#"{"size":[10,6],"actions":[{"name":"draw","shape":"circle","points":[[0,0],[9,5]]}]}"#.into())
+        }
+    }
+    let region = Rect {
+        left: 12,
+        top: 20,
+        right: 112,
+        bottom: 80,
+    };
+    client.analyze(a, Some(region), "圈出区域", &LocalModel)?;
+    assert_eq!(
+        client.list()?[0].annotations,
+        vec![Annotation::Ellipse {
+            rect: region,
+            color: 0x7c5cff
+        }]
+    );
+    assert_eq!(
+        client.snapshot(b, Layer::Annotated)?.pixels(),
+        image.pixels()
+    );
+    client.edit(a, Edit::Undo)?;
     let tiny = client.open(Frame::from_rgba(1, &[0, 1, 2, 255]), (100000, 100000))?;
     assert_eq!(
         client.snapshot(tiny, Layer::Annotated)?.to_rgba(),

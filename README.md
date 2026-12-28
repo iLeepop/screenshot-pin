@@ -20,6 +20,27 @@ Windows 托盘截图与贴图工具。用 `cargo build --release` 构建，产�
 | S / Ctrl+C | 复制已确认的原尺寸合成图，编辑文字时请先按 Enter |
 | Esc | 取消草稿，没有草稿时关闭当前贴图 |
 
+## Lab 局部分析与标注
+
+框选一张贴图，复制下面的 JSON，点一下贴图并按 Ctrl+V。红圈出现在左上，紫色箭头指向红圈，文字在下方。Ctrl+Z 撤销整批。编辑文字期间 Ctrl+V 仍然粘贴文字。请用至少 200 × 120 的贴图试用。
+
+```json
+{
+  "size": [400, 240],
+  "actions": [
+    {"name":"draw","shape":"circle","points":[[35,30],[145,110]],"color":"red"},
+    {"name":"draw","shape":"arrow","points":[[265,145],[148,73]]},
+    {"name":"label","x":40,"y":150,"text":"检查这里","color":"blue"}
+  ]
+}
+```
+
+这是 SSPIN 的本地标注协议，支持 SayHand 的部分绘图语义。可用形状为 box、circle、line 和 arrow，每个形状取两个端点。坐标从零开始，包含末端像素。size 表示模型输入图的宽高，省略时使用实际区域尺寸。最多 128 KiB、128 条标注，格式或坐标有误时整批拒绝。仅手动粘贴时读取剪贴板。
+
+在 `run_with` 的工作线程中实现 `sspin::lab::Vision`，调用 `client.analyze(id, Some(rect), prompt, &model)`。模型只收到选中的原图区域，返回上述 JSON。使用 None 分析整张原图。结果按原贴图 ID 提交，关闭贴图后提交失败。当前未内置云服务或语音识别。
+
+`sspin::lab::displays()` 枚举屏幕，`capture_display(id)` 按需采集指定屏幕。用 `desktop_point` 转换虚拟桌面坐标，`changed_since` 比较前后两次采集。托盘截图和 Alt+A 仍使用主屏。
+
 ## 在 Rust 中调用标注功能
 
 从托盘退出已有实例，运行 `cargo run --example annotate`。示例会创建一张白底贴图，并在同一批操作中添加蓝色矩形、红色箭头和中文文字。可以继续用工具栏编辑，按 Ctrl+Z 一次撤销整批。完整代码见 [examples/annotate.rs](examples/annotate.rs)。

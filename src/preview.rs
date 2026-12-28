@@ -493,6 +493,15 @@ impl PreviewWindow {
         let Key::Character(key) = event.logical_key.as_ref() else {
             return Ok(());
         };
+        if self.ctrl && key.eq_ignore_ascii_case("v") && self.start.is_none() {
+            let json = Clipboard::new()
+                .and_then(|mut c| c.get_text())
+                .map_err(|e| e.to_string())?;
+            let edit = sayhand_core::parse(&json, self.document.original().bounds())?;
+            self.edit(edit)?;
+            self.update_title();
+            return Ok(());
+        }
         let action = match (self.ctrl, key) {
             (true, "z") => Button::Undo,
             (true, "y") => Button::Redo,

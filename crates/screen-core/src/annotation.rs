@@ -4,6 +4,15 @@ use crate::{Frame, Rect};
 /// 坐标单位为原图像素，颜色为 0xRRGGBB。矩形右、下边界不包含在内。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Annotation {
+    Ellipse {
+        rect: Rect,
+        color: u32,
+    },
+    Line {
+        from: (i32, i32),
+        to: (i32, i32),
+        color: u32,
+    },
     Rectangle {
         rect: Rect,
         color: u32,
@@ -66,6 +75,17 @@ impl TextMask {
 
 /// 绘制两像素粗的线段和按长度缩放的箭头。
 pub fn draw_arrow(dst: &mut [u32], stride: usize, from: (i32, i32), to: (i32, i32), color: u32) {
+    draw_segment(dst, stride, from, to, color, true);
+}
+
+fn draw_segment(
+    dst: &mut [u32],
+    stride: usize,
+    from: (i32, i32),
+    to: (i32, i32),
+    color: u32,
+    arrow: bool,
+) {
     if stride == 0 || from == to {
         return;
     }
@@ -96,11 +116,39 @@ pub fn draw_arrow(dst: &mut [u32], stride: usize, from: (i32, i32), to: (i32, i3
         }
     };
     line(from);
+    if !arrow {
+        return;
+    }
     for side in [-0.48, 0.48] {
         line((
             (to.0 as f64 - head * (ux + side * uy)).round() as i32,
             (to.1 as f64 - head * (uy - side * ux)).round() as i32,
         ));
+    }
+}
+
+// 沿两个轴分别采样，避免扁长椭圆在两端出现断点。
+fn ellipse(frame: &mut Frame, rect: Rect, color: u32) {
+    let rx = (rect.right - rect.left - 1) as f64 / 2.0;
+    let ry = (rect.bottom - rect.top - 1) as f64 / 2.0;
+    if rx == 0.0 || ry == 0.0 {
+        frame.annotate(rect, color & 0xffffff);
+        return;
+    }
+    let cx = rect.left as f64 + rx;
+    let cy = rect.top as f64 + ry;
+    let mut plot = |x: f64, y: f64| {
+        frame.pixels[y.round() as usize * frame.width + x.round() as usize] = color & 0xffffff;
+    };
+    for x in rect.left..rect.right {
+        let dy = ry * (1.0 - ((x as f64 - cx) / rx).powi(2)).sqrt();
+        plot(x as f64, cy - dy);
+        plot(x as f64, cy + dy);
+    }
+    for y in rect.top..rect.bottom {
+        let dx = rx * (1.0 - ((y as f64 - cy) / ry).powi(2)).sqrt();
+        plot(cx - dx, y as f64);
+        plot(cx + dx, y as f64);
     }
 }
 
@@ -169,6 +217,7 @@ impl Document {
                     for mark in marks {
                         let mask = match &mark {
                             Annotation::Rectangle { rect, .. }
+                            | Annotation::Ellipse { rect, .. }
                                 if rect.left < rect.right
                                     && rect.top < rect.bottom
                                     && rect.right <= w
@@ -177,6 +226,7 @@ impl Document {
                                 None
                             }
                             Annotation::Arrow { from, to, .. }
+                            | Annotation::Line { from, to, .. }
                                 if from != to && inside(*from) && inside(*to) =>
                             {
                                 None
@@ -229,6 +279,10 @@ impl Document {
         };
         for (mark, mask) in active[start..].iter().flatten() {
             match mark {
+                Annotation::Ellipse { rect, color } => ellipse(&mut frame, *rect, *color),
+                Annotation::Line { from, to, color } => {
+                    draw_segment(&mut frame.pixels, frame.width, *from, *to, *color, false)
+                }
                 Annotation::Rectangle { rect, color } => frame.annotate(*rect, color & 0xffffff),
                 Annotation::Arrow { from, to, color } => {
                     draw_arrow(&mut frame.pixels, frame.width, *from, *to, *color)
