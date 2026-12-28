@@ -3477,21 +3477,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
-name = "screenshot-tool"
+name = "screen-core"
 version = "0.1.0"
-dependencies = [
- "arboard",
- "chrono",
- "image",
- "raw-window-handle",
- "rdev",
- "softbuffer",
- "tray-icon",
- "windows 0.62.2",
- "winit",
- "winres",
- "xcap",
-]
 
 [[package]]
 name = "sctk-adwaita"
@@ -3669,6 +3656,24 @@ dependencies = [
  "web-sys",
  "windows-sys 0.61.2",
  "x11rb",
+]
+
+[[package]]
+name = "sspin"
+version = "0.1.0"
+dependencies = [
+ "arboard",
+ "chrono",
+ "image",
+ "raw-window-handle",
+ "rdev",
+ "screen-core",
+ "softbuffer",
+ "tray-icon",
+ "windows 0.62.2",
+ "winit",
+ "winres",
+ "xcap",
 ]
 
 [[package]]

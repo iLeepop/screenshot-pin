@@ -1,5 +1,5 @@
 [package]
-name = "screenshot-tool"
+name = "sspin"
 version = "0.1.0"
 edition = "2024"
 
@@ -11,6 +11,7 @@ path = "src/main.rs"
 debug = []
 
 [dependencies]
+screen-core = { path = "crates/screen-core" }
 winit = "0.30.12"
 softbuffer = "0.4.1"
 raw-window-handle = "0.6"
@@ -31,7 +32,7 @@ windows = { version = "0.62.2", features = [
 [build-dependencies]
 winres = "0.1.12"
 
-# [workspace]
-# members = [
-#     "example/winit-fullscreen"
-# ]
+[workspace]
+members = ["crates/screen-core"]
+default-members = [".", "crates/screen-core"]
+resolver = "3"

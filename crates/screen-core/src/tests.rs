@@ -1,0 +1,107 @@
+use crate::{Frame, Rect, View};
+
+fn sample() -> Frame {
+    Frame::from_rgba(
+        2,
+        &[
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
+        ],
+    )
+}
+
+#[test]
+fn magnification_fills_pixels_even_during_pan() {
+    let mut view = View::default();
+    view.zoom(50.0);
+    let mut dst = vec![0; 100 * 100];
+    view.translate(10.0, -5.0);
+    view.render(&sample(), (100, 100), &mut dst);
+    for (i, pixel) in dst.iter().enumerate() {
+        let expected = match (i % 100 < 60, i / 100 < 45) {
+            (true, true) => 0xff0000,
+            (false, true) => 0x00ff00,
+            (true, false) => 0x0000ff,
+            (false, false) => 0xffffff,
+        };
+        assert_eq!(*pixel, expected);
+    }
+}
+
+#[test]
+fn fractional_zoom_and_clipping_match_reference() {
+    let frame = Frame {
+        width: 13,
+        pixels: (0..13 * 9).collect(),
+    };
+    for steps in [-4.0, -1.5, 0.0, 1.0, 3.2, 12.0, 28.4] {
+        for dx in [-222.5, -6.25, 0.0, 2.0, 12.0, 100.0] {
+            let mut view = View::default();
+            view.zoom(steps);
+            view.translate(dx, -1.5);
+            for (w, h) in [(31, 17), (8, 6), (3, 1), (16, 12)] {
+                let mut dst = vec![0xdeadbeef; w * h];
+                view.render(&frame, (w, h), &mut dst);
+                let scale = 1.1_f64.powf(steps);
+                for (i, pixel) in dst.iter().enumerate() {
+                    let x = ((i % w) as f64 + 0.5 - (w as f64 - 13.0 * scale) / 2.0 - dx) / scale;
+                    let y = ((i / w) as f64 + 0.5 - (h as f64 - 9.0 * scale) / 2.0 + 1.5) / scale;
+                    let expected = if (0.0..13.0).contains(&x) && (0.0..9.0).contains(&y) {
+                        y as u32 * 13 + x as u32
+                    } else {
+                        0x202020
+                    };
+                    assert_eq!(*pixel, expected, "steps={steps},dx={dx},w={w},h={h},i={i}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn zoom_and_resize_keep_the_center() {
+    let mut view = View::default();
+    view.translate(7.0, 13.0);
+    for step in [0.0, 24.0, -5.0, 100.0] {
+        view.zoom(step);
+        for window in [(320, 240), (800, 600)] {
+            let center = (window.0 as i32 / 2, window.1 as i32 / 2);
+            assert_eq!(view.image_point(center, (100, 100), window), (43, 37));
+        }
+    }
+}
+
+#[test]
+fn extreme_zoom_keeps_tiny_images_visible() {
+    let mut view = View::default();
+    let mut dst = [0; 64];
+    view.zoom(-500.0);
+    view.render(&sample(), (8, 8), &mut dst);
+    assert_eq!(dst.iter().filter(|&&color| color != 0x202020).count(), 1);
+    view.zoom(500.0);
+    view.render(&sample(), (8, 8), &mut dst);
+    assert!(!dst.contains(&0x202020));
+    view.render(&sample(), (0, 0), &mut []);
+}
+
+#[test]
+fn crop_reverses_clips_and_rejects_empty_selections() {
+    let frame = sample();
+    let rect = Rect::clipped((1, 4), (-3, -1), frame.size()).unwrap();
+    assert_eq!(frame.crop(rect).to_rgba(), [255, 0, 0, 255, 0, 0, 255, 255]);
+    assert!(Rect::clipped((-10, 0), (-2, 2), frame.size()).is_none());
+    assert!(Rect::clipped((1, 0), (1, 2), frame.size()).is_none());
+    let mut dst = frame.dimmed();
+    assert_eq!(dst, [0x7f0000, 0x007f00, 0x00007f, 0x7f7f7f]);
+    frame.reveal(&mut dst, rect);
+    assert_eq!(dst, [0xff0000, 0x007f00, 0x0000ff, 0x7f7f7f]);
+}
+
+#[test]
+fn annotations_preserve_the_inside_and_clipboard_colors() {
+    let mut frame = Frame::from_rgba(3, &[255; 36]);
+    frame.annotate(Rect::clipped((3, 3), (0, 0), (3, 3)).unwrap(), 0xff0000);
+    let bytes = frame.to_rgba();
+    for (i, pixel) in bytes.as_chunks::<4>().0.iter().enumerate() {
+        assert_eq!(pixel, if i == 4 { &[255; 4] } else { &[255, 0, 0, 255] });
+    }
+}

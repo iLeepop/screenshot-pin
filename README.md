@@ -1,6 +1,26 @@
-# Rust-Pin截图应用
+# sspin
 
-# 目标
+Windows 托盘截图与贴图工具。用 `cargo build --release` 构建，产物为 `target/release/sspin.exe`。
+
+## 使用
+
+从托盘菜单选择 Take Screenshot，或勾选 Enable Hotkey 后按 Alt+A。按住左键框选，松开后创建贴图，Esc 取消截图。
+
+| 贴图操作 | 功能 |
+| --- | --- |
+| 滚轮 | 以窗口中心缩放，范围 0.01～256 倍 |
+| 中键拖动 | 平移图像，缩放和拖动时连续填充像素 |
+| 左键拖动 / 双击 | 移动窗口 / 恢复原尺寸并居中 |
+| 右键 | 切换置顶 |
+| R | 开关标注模式，左键拖动绘制红框 |
+| S | 复制含标注的原尺寸图像到剪贴板 |
+| Esc | 关闭当前预览 |
+
+## 工程结构
+
+- `sspin` 管理托盘、全局热键、后台按需截图和 winit 窗口。
+- `crates/screen-core` 提供像素格式转换、裁剪、标注和视口渲染，不依赖 Windows 窗口或截图设备。
+- `cargo test -p screen-core` 运行图像测试，`cargo test --workspace` 验证整个工作区。
 
 # 依赖
 
