@@ -1,4 +1,6 @@
 //! 截图与贴图共用的物理像素坐标和图像操作。
+mod annotation;
+pub use annotation::{Annotation, Document, Edit, TextMask, draw_arrow};
 mod selection;
 mod view;
 pub use view::View;
@@ -44,7 +46,7 @@ impl Rect {
 }
 
 /// 不透明桌面图像，沿用 softbuffer 的 0x00RRGGBB 排列。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Frame {
     width: usize,
     pixels: Vec<u32>,

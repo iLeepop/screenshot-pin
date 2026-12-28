@@ -42,6 +42,20 @@ impl View {
         )
     }
 
+    /// 将原图上的文字输入位置投影到窗口。
+    pub fn window_point(
+        &self,
+        p: (i32, i32),
+        image: (usize, usize),
+        window: (usize, usize),
+    ) -> (i32, i32) {
+        let (x, y) = self.origin(image, window);
+        (
+            (x + p.0 as f64 * self.scale).round() as i32,
+            (y + p.1 as f64 * self.scale).round() as i32,
+        )
+    }
+
     /// 将标注坐标反投影到原图。
     pub fn image_point(
         &self,

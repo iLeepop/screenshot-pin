@@ -152,3 +152,124 @@ fn selection_damage_matches_full_raster_for_every_drag_on_a_small_screen() {
         }
     }
 }
+
+mod annotations {
+    use crate::{Annotation, Document, Edit, Frame, Rect, TextMask};
+
+    fn blank() -> Document {
+        Document::new(Frame::from_rgba(20, &[0; 20 * 16 * 4]))
+    }
+    fn mask(_: &str) -> Result<TextMask, String> {
+        Ok(TextMask {
+            width: 2,
+            alpha: vec![255, 128, 0, 255],
+        })
+    }
+    fn rect() -> Annotation {
+        Annotation::Rectangle {
+            rect: Rect {
+                left: 0,
+                top: 0,
+                right: 20,
+                bottom: 16,
+            },
+            color: 0xff0000,
+        }
+    }
+    fn arrow() -> Annotation {
+        Annotation::Arrow {
+            from: (0, 0),
+            to: (19, 15),
+            color: 0x123456,
+        }
+    }
+
+    #[test]
+    fn batches_clear_undo_redo_and_branch() {
+        let mut d = blank();
+        d.edit(Edit::Add(vec![rect(), arrow()]), mask).unwrap();
+        let both = d.image().pixels().to_vec();
+        assert_eq!(both[319], 0x123456);
+        assert_eq!(both[19], 0xff0000);
+        assert_eq!(d.original().pixels(), &[0; 320]);
+        d.edit(Edit::Clear, mask).unwrap();
+        assert_eq!(d.image().pixels(), d.original().pixels());
+        d.edit(Edit::Undo, mask).unwrap();
+        assert_eq!(d.image().pixels(), both);
+        d.edit(Edit::Undo, mask).unwrap();
+        assert_eq!(d.annotations().count(), 0);
+        d.edit(Edit::Redo, mask).unwrap();
+        assert_eq!(d.image().pixels(), both);
+        d.edit(Edit::Add(vec![rect()]), mask).unwrap();
+        assert!(d.edit(Edit::Redo, mask).is_err());
+        assert_eq!(d.image().pixels()[319], 0xff0000);
+        d.edit(Edit::Undo, mask).unwrap();
+        assert_eq!(d.image().pixels(), both);
+    }
+
+    #[test]
+    fn invalid_batch_does_not_change_pixels_or_history() {
+        let mut d = blank();
+        d.edit(Edit::Add(vec![arrow()]), mask).unwrap();
+        d.edit(Edit::Undo, mask).unwrap();
+        for bad in [
+            Annotation::Arrow {
+                from: (-1, 1),
+                to: (1, 0),
+                color: 1,
+            },
+            Annotation::Rectangle {
+                rect: Rect {
+                    left: 12,
+                    top: 1,
+                    right: 10,
+                    bottom: 3,
+                },
+                color: 1,
+            },
+            Annotation::Text {
+                at: (2, 4),
+                text: " ".into(),
+                color: 1,
+            },
+            Annotation::Text {
+                at: (2, 4),
+                text: "多".repeat(257),
+                color: 1,
+            },
+        ] {
+            assert!(d.edit(Edit::Add(vec![rect(), bad]), mask).is_err());
+        }
+        let text = Annotation::Text {
+            at: (5, 5),
+            text: "标题".into(),
+            color: 1,
+        };
+        assert!(
+            d.edit(Edit::Add(vec![rect(), text]), |_| Err("font".into()))
+                .is_err()
+        );
+        assert_eq!(d.annotations().count(), 0);
+        assert_eq!(d.image().pixels(), d.original().pixels());
+        d.edit(Edit::Redo, mask).unwrap();
+        assert_eq!(d.annotations().next(), Some(&arrow()));
+    }
+
+    #[test]
+    fn text_blends_and_clips_at_canvas_edges() {
+        let mut d = blank();
+        let text = |at| Annotation::Text {
+            at,
+            text: "中文".into(),
+            color: 0xffffff,
+        };
+        d.edit(Edit::Add(vec![text((0, 0)), text((19, 15))]), mask)
+            .unwrap();
+        let px = d.image().pixels();
+        assert_eq!(
+            [px[0], px[1], px[20], px[21], px[319]],
+            [0xffffff, 0x808080, 0, 0xffffff, 0xffffff]
+        );
+        assert_eq!(d.image().size(), (20, 16));
+    }
+}
