@@ -3,4 +3,7 @@
 mod windows;
 
 #[cfg(windows)]
-pub(crate) use windows::{capture_primary, native_overlay, preview_attributes, single_instance};
+pub(crate) use windows::{
+    ToolbarWindow, capture_primary, fit_preview, native_overlay, preview_attributes, raster,
+    single_instance, toolbar_bounds,
+};

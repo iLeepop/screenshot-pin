@@ -1,3 +1,7 @@
+mod toolbar_window;
+pub(crate) use toolbar_window::{ToolbarWindow, toolbar_bounds};
+mod text;
+pub(crate) use text::raster;
 #[cfg(feature = "direct2d")]
 mod direct2d;
 
@@ -65,6 +69,40 @@ pub(crate) fn preview_attributes(attrs: WindowAttributes, icon: Icon) -> WindowA
         .with_taskbar_icon(Some(icon))
 }
 
+/// 按实际标题栏尺寸限制初始窗口大小和位置，让贴图留在工作区内。
+pub(crate) fn fit_preview(window: &Window, (x, y): (i32, i32)) {
+    use windows::Win32::{
+        Foundation::POINT,
+        Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint},
+    };
+    use winit::dpi::{PhysicalPosition, PhysicalSize};
+    let mut info = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: 系统只在调用期间写入已声明大小的 MONITORINFO。
+    let monitor = unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) };
+    if !unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
+        return;
+    }
+    let area = info.rcWork;
+    let outer = window.outer_size();
+    let inner = window.inner_size();
+    let width = inner
+        .width
+        .saturating_sub(outer.width.saturating_sub((area.right - area.left) as u32));
+    let height = inner
+        .height
+        .saturating_sub(outer.height.saturating_sub((area.bottom - area.top) as u32));
+    if (width, height) != (inner.width, inner.height) {
+        let _ = window.request_inner_size(PhysicalSize::new(width.max(1), height.max(1)));
+    }
+    let outer = window.outer_size();
+    let left = x.clamp(area.left, (area.right - outer.width as i32).max(area.left));
+    let top = y.clamp(area.top, (area.bottom - outer.height as i32).max(area.top));
+    window.set_outer_position(PhysicalPosition::new(left, top));
+}
+
 /// 捕获主显示器物理像素，向上层返回与系统无关的冻结帧。
 pub(crate) fn capture_primary() -> Result<Frame, Box<dyn std::error::Error>> {
     let monitors = Monitor::all()?;
@@ -105,7 +143,9 @@ mod tests {
     #[test]
     #[ignore = "requires a Windows desktop"]
     fn hidden_overlay() -> Result<(), Box<dyn std::error::Error>> {
-        let events = EventLoop::builder().with_any_thread(true).build()?;
+        let events = EventLoop::<crate::AppEvent>::with_user_event()
+            .with_any_thread(true)
+            .build()?;
         let attrs = Window::default_attributes()
             .with_decorations(false)
             .with_visible(false)
@@ -129,6 +169,8 @@ mod tests {
         renderer.draw(&window, &frame, rect)?;
         assert!(matches!(renderer, Renderer::Software { .. }));
         renderer.draw(&window, &frame, None)?;
-        Ok(())
+        drop(renderer);
+        drop(window);
+        crate::annotations::test_hidden_windows(events)
     }
 }

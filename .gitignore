@@ -2,4 +2,5 @@
 /test
 
 *.png
+!asset/toolbar/*.png
 AGENTS.md

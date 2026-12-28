@@ -9,5 +9,6 @@ pub(crate) enum AppEvent {
     TakeScreenshot,
     Captured(Result<Arc<Frame>, String>),
     Reset,
+    Annotation(crate::annotations::Request),
     Exit,
 }

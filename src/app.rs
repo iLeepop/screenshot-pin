@@ -84,6 +84,7 @@ impl ApplicationHandler<AppEvent> for ScreenshotApp {
                 }
                 self.overlay = None;
             }
+            AppEvent::Annotation(request) => request(event_loop, &mut self.previews),
             AppEvent::Exit => event_loop.exit(),
         }
     }
@@ -112,7 +113,23 @@ impl ApplicationHandler<AppEvent> for ScreenshotApp {
                     }
                 }
             }
+        } else if !self.previews.contains_key(&id) {
+            if let Some(preview) = self
+                .previews
+                .values_mut()
+                .find(|p| p.toolbar_window.id() == id)
+            {
+                preview.handle_toolbar(event);
+            }
         } else if close {
+            if matches!(event, WindowEvent::KeyboardInput { .. })
+                && self
+                    .previews
+                    .get_mut(&id)
+                    .is_some_and(PreviewWindow::cancel_draft)
+            {
+                return;
+            }
             self.previews.remove(&id);
         } else if let Some(preview) = self.previews.get_mut(&id) {
             preview.handle(event);
